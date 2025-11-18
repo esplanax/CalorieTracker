@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive Calorie Tracker with Login</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            // Colors matching the previous request for blending/brighter dark mode
+            'primary': '#4F46E5',
+            'primary-dark': '#818CF8',
+            'success': '#22C55E',
+            'success-dark': '#4ADE80',
+            'warning': '#EF4444',
+            'warning-dark': '#F87171',
+            // Adjusted Dark Mode Colors to be slightly less dark
+            'bg-light': '#F9FAFB',
+            'bg-dark': '#1F2937', // Slightly brighter than original #111827
+            'card-light': '#FFFFFF',
+            'card-dark': '#374151', // Slightly brighter than original #1F2937
+            'icon-light': '#6366F1',
+            'icon-dark': '#818CF8',
+            'meal-light': '#F3F4F6',
+            'meal-dark': '#4B5563',
+            'weight-light': '#FFFBEB',
+            'weight-dark': '#4B5563',
+          },
+          // Increased font sizes for bigger text
+          fontSize: {
+            'lg': '1.125rem',
+            'xl': '1.5rem',
+            '2xl': '1.75rem',
+            '3xl': '2.25rem',
+            '4xl': '2.5rem',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* Modal Styles */
+    .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.5); z-index: 50; }
+    .modal-content { 
+      background: #fff; 
+      margin: 10% auto; 
+      padding: 30px; 
+      width: 90%; 
+      max-width: 450px; 
+      border-radius: 12px; 
+      position: relative; 
+      transition: background-color 0.3s;
+    }
+    .dark .modal-content { background: #374151; color: #F9FAFB; }
+    .close { position: absolute; top: 15px; right: 20px; font-size: 2rem; cursor: pointer; color: #4F46E5; }
+    .dark .close { color: #818CF8; }
+
+    /* Menu Dropdown Styles */
+    .menu-dropdown {
+      position: absolute;
+      top: 100%;
+      right: 0;
+      width: 300px; /* Bigger width */
+      background-color: var(--tw-bg-card-light, #FFFFFF);
+      border-radius: 8px;
+      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+      z-index: 40;
+    }
+    .dark .menu-dropdown {
+      background-color: var(--tw-bg-card-dark, #374151);
+      box-shadow: 0 8px 16px rgba(255, 255, 255, 0.1);
+    }
+  </style>
+</head>
+<body class="bg-bg-light dark:bg-bg-dark min-h-screen p-8 transition-colors duration-300">
+
+  <header class="flex justify-between items-center mb-10 relative">
+    <h1 class="text-4xl font-extrabold text-primary dark:text-primary-dark">Calorie Tracker and BMI Calculator</h1>
+    
+    <div id="authButtons" class="flex gap-4">
+      <button onclick="showLogin()" class="px-6 py-3 text-xl font-semibold bg-primary text-white rounded-lg hover:bg-primary-dark transition shadow-md">Login</button>
+      <button onclick="showRegister()" class="px-6 py-3 text-xl font-semibold bg-success text-white rounded-lg hover:bg-success-dark transition shadow-md">Register</button>
+    </div>
+
+    <div id="userMenuContainer" class="relative" style="display: none;">
+      <button onclick="toggleMenu()" class="p-4 bg-primary dark:bg-primary-dark text-white rounded-lg hover:shadow-xl transition focus:outline-none flex items-center gap-2">
+        <i class="fas fa-user-circle text-2xl"></i> 
+        <span id="menuUsernameDisplay" class="font-semibold text-xl">User</span>
+        <i class="fas fa-caret-down"></i>
+      </button>
+
+      <div id="userMenu" class="menu-dropdown absolute hidden p-6 right-0 mt-3 text-lg shadow-xl border border-gray-100 dark:border-gray-700">
+        <div class="mb-4 pb-4 border-b border-gray-200 dark:border-gray-600">
+          <p class="font-bold text-2xl text-primary dark:text-primary-dark">User Details:</p>
+          <p class="text-xl font-semibold text-gray-700 dark:text-gray-300">Name: <span id="currentUserDetail"></span></p>
+          </div>
+
+        <button onclick="toggleDarkMode()" class="flex items-center w-full p-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition mb-3 text-xl font-medium">
+          <i id="themeIcon" class="fas fa-moon mr-3 text-2xl text-icon-light dark:text-icon-dark"></i>
+          <span id="themeText">Toggle Dark Mode</span>
+        </button>
+        
+        <button onclick="scrollToHistory()" class="flex items-center w-full p-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition mb-3 text-xl font-medium">
+          <i class="fas fa-history mr-3 text-2xl text-icon-light dark:text-icon-dark"></i>
+          <span>Calorie History</span>
+        </button>
+
+        <button onclick="logout()" class="flex items-center w-full p-3 rounded-lg bg-warning text-white font-bold hover:bg-warning-dark transition mt-4 text-xl shadow-lg">
+          <i class="fas fa-sign-out-alt mr-3 text-2xl"></i>
+          <span>Logout</span>
+        </button>
+      </div>
+    </div>
+  </header>
+  
+  <main>
+    <div id="loginModal" class="modal">
+      <div class="modal-content">
+        <span class="close" onclick="closeLogin()">&times;</span>
+        <h2 class="text-3xl font-bold mb-6 text-primary dark:text-primary-dark">User Login</h2>
+        <input type="text" id="username" placeholder="Username" class="p-4 text-xl rounded-lg border-2 border-gray-300 dark:border-gray-600 mb-4 w-full dark:bg-gray-700 dark:text-white focus:ring-primary focus:border-primary">
+        <input type="password" id="password" placeholder="Password" class="p-4 text-xl rounded-lg border-2 border-gray-300 dark:border-gray-600 mb-6 w-full dark:bg-gray-700 dark:text-white focus:ring-primary focus:border-primary">
+        <button onclick="login()" class="px-6 py-4 text-2xl font-semibold bg-primary text-white rounded-lg hover:bg-primary-dark w-full shadow-lg">Login</button>
+      </div>
+    </div>
+
+    <div id="registerModal" class="modal">
+      <div class="modal-content">
+        <span class="close" onclick="closeRegister()">&times;</span>
+        <h2 class="text-3xl font-bold mb-6 text-success dark:text-success-dark">Create Account</h2>
+        <input type="text" id="newUsername" placeholder="Username" class="p-4 text-xl rounded-lg border-2 border-gray-300 dark:border-gray-600 mb-4 w-full dark:bg-gray-700 dark:text-white focus:ring-success focus:border-success">
+        <input type="password" id="newPassword" placeholder="Password" class="p-4 text-xl rounded-lg border-2 border-gray-300 dark:border-gray-600 mb-6 w-full dark:bg-gray-700 dark:text-white focus:ring-success focus:border-success">
+        <button onclick="register()" class="px-6 py-4 text-2xl font-semibold bg-success text-white rounded-lg hover:bg-success-dark w-full shadow-lg">Register</button>
+      </div>
+    </div>
+
+    <div id="dashboard" style="display:none;">
+      
+      <div class="flex flex-wrap justify-between items-center mb-8">
+        <h2 class="text-3xl font-semibold text-primary dark:text-primary-dark mb-4 md:mb-0">Welcome, <span id="currentUserDisplay"></span>!</h2>
+        <section class="flex flex-wrap gap-4">
+          <button id="addMealBtn" class="px-6 py-3 text-xl font-semibold bg-primary text-white rounded-lg hover:bg-primary-dark transition shadow-md">+ Log New Meal</button>
+          <button id="saveChangesBtn" class="px-6 py-3 text-xl font-semibold bg-success text-white rounded-lg hover:bg-success-dark transition shadow-md">Save Changes</button>
+          <button id="cancelLoggingBtn" class="px-6 py-3 text-xl font-semibold bg-warning text-white rounded-lg hover:bg-warning-dark transition shadow-md">Clear Log</button>
+        </section>
+      </div>
+
+      <section class="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-10">
+        
+        <div class="bg-meal-light dark:bg-meal-dark p-6 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700">
+          <h2 class="text-2xl font-bold mb-4 text-primary dark:text-primary-dark">🍽️ Meal Log (Today)</h2>
+          <ul id="mealList" class="list-disc list-inside text-xl text-gray-700 dark:text-gray-300 space-y-2"></ul>
+        </div>
+        
+        <div class="bg-card-light dark:bg-card-dark p-6 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700">
+          <h2 class="text-2xl font-bold mb-4 text-primary dark:text-primary-dark">⚖️ BMI Calculator</h2>
+          <form id="bmiForm" class="flex flex-col gap-4 text-gray-700 dark:text-gray-300">
+            <input type="number" id="weight" placeholder="Weight (kg)" class="p-4 text-xl rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-black dark:text-white focus:ring-primary focus:border-primary">
+            <input type="number" id="height" placeholder="Height (cm)" class="p-4 text-xl rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-black dark:text-white focus:ring-primary focus:border-primary">
+            <button type="button" onclick="calculateBMI()" class="px-6 py-3 text-xl font-semibold bg-primary text-white rounded-lg hover:bg-primary-dark transition shadow-md">Calculate BMI</button>
+          </form>
+          <p id="bmiResult" class="mt-4 text-2xl font-extrabold text-gray-800 dark:text-gray-100"></p>
+        </div>
+
+        <div class="bg-weight-light dark:bg-weight-dark p-6 rounded-xl shadow-lg border border-gray-100 dark:border-gray-700">
+          <h2 class="text-2xl font-bold mb-4 text-primary dark:text-primary-dark">🎯 Goal & Reminder</h2>
+          <p class="text-xl font-medium text-gray-700 dark:text-gray-300 mb-3">Daily Calorie Goal: <span id="dailyGoal" class="font-extrabold text-2xl">2000</span> kcal</p>
+          <p class="text-xl font-medium text-gray-700 dark:text-gray-300 mb-4">Current Intake: <span id="currentIntake" class="font-extrabold text-2xl">0</span> kcal</p>
+          <div id="goalStatus" class="flex gap-2 mt-4">
+            </div>
+        </div>
+      </section>
+
+      <hr class="my-8 border-gray-200 dark:border-gray-700">
+
+      <section id="historySection">
+        <h2 class="text-3xl font-bold mb-6 text-primary dark:text-primary-dark">📜 Calorie & Meal History</h2>
+        <div class="overflow-x-auto rounded-xl shadow-2xl">
+          <table class="min-w-full text-xl text-center">
+            <thead class="bg-primary dark:bg-primary-dark text-white text-xl font-bold">
+              <tr>
+                <th class="py-3 px-4">Date</th>
+                <th class="py-3 px-4">Meal</th>
+                <th class="py-3 px-4">Calories</th>
+                <th class="py-3 px-4">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="mealTableBody" class="bg-card-light dark:bg-card-dark text-gray-700 dark:text-gray-300">
+              </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div id="mealModal" class="modal">
+      <div class="modal-content">
+        <span class="close" onclick="closeMealModal()">&times;</span>
+        <h2 class="text-3xl font-bold mb-6 text-primary dark:text-primary-dark">Log New Meal</h2>
+        <input type="text" id="mealName" placeholder="Meal Name" class="p-4 text-xl rounded-lg border-2 border-gray-300 dark:border-gray-600 mb-4 w-full dark:bg-gray-700 dark:text-white focus:ring-primary focus:border-primary">
+        <input type="number" id="mealCalories" placeholder="Calories" class="p-4 text-xl rounded-lg border-2 border-gray-300 dark:border-gray-600 mb-6 w-full dark:bg-gray-700 dark:text-white focus:ring-primary focus:border-primary">
+        <button onclick="saveMeal()" class="px-6 py-4 text-2xl font-semibold bg-primary text-white rounded-lg hover:bg-primary-dark w-full shadow-lg">Add Meal</button>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    // Theme logic and user data setup
+    let users = JSON.parse(localStorage.getItem('users')) || [
+      { username:"admin", password:"admin123" }, { username:"guest", password:"guest" }
+    ];
+    let currentUser = localStorage.getItem('currentUser') || null;
+    let allMeals = JSON.parse(localStorage.getItem('allMeals')) || {};
+    let bmiData = JSON.parse(localStorage.getItem('bmiData')) || {};
+    let meals = [];
+    const dailyGoal = 2000;
+
+    function saveUsers() { localStorage.setItem('users', JSON.stringify(users)); }
+    function saveCurrentUser() { localStorage.setItem('currentUser', currentUser); }
+
+    // --- Menu and Dark Mode Logic ---
+
+    function toggleDarkMode() {
+      document.documentElement.classList.toggle('dark');
+      updateThemeIcon();
+    }
+
+    function updateThemeIcon() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const icon = document.getElementById('themeIcon');
+      const text = document.getElementById('themeText');
+      if (icon) {
+        icon.className = isDark ? 'fas fa-sun mr-3 text-2xl text-yellow-500 dark:text-icon-dark' : 'fas fa-moon mr-3 text-2xl text-icon-light dark:text-icon-dark';
+      }
+      if (text) {
+        text.textContent = isDark ? 'Toggle Light Mode' : 'Toggle Dark Mode';
+      }
+    }
+    
+    function toggleMenu() {
+      document.getElementById('userMenu').classList.toggle('hidden');
+    }
+
+    // Scroll function for history link in menu
+    function scrollToHistory() {
+      document.getElementById('userMenu').classList.add('hidden'); // Close menu
+      document.getElementById('historySection').scrollIntoView({ behavior: 'smooth' });
+    }
+
+    // --- Authentication and UI State ---
+
+    function showLogin(){ document.getElementById("loginModal").style.display="block"; }
+    function closeLogin(){ document.getElementById("loginModal").style.display="none"; }
+    function showRegister(){ document.getElementById("registerModal").style.display="block"; }
+    function closeRegister(){ document.getElementById("registerModal").style.display="none"; }
+
+    function updateHeaderState(loggedIn) {
+      document.getElementById('authButtons').style.display = loggedIn ? 'none' : 'flex';
+      document.getElementById('userMenuContainer').style.display = loggedIn ? 'block' : 'none';
+      if (loggedIn) {
+        document.getElementById('menuUsernameDisplay').textContent = currentUser;
+        document.getElementById('currentUserDetail').textContent = currentUser;
+      }
+    }
+
+    function login() {
+      const username=document.getElementById("username").value.trim();
+      const password=document.getElementById("password").value.trim();
+      const user=users.find(u=>u.username===username && u.password===password);
+      if(user){ 
+        currentUser=username; 
+        saveCurrentUser(); 
+        showDashboard(); 
+        closeLogin();
+        alert("Login successful! Welcome "+username);
+      }
+      else{ alert("Invalid username or password!"); }
+    }
+
+    function register() {
+      const username=document.getElementById("newUsername").value.trim();
+      const password=document.getElementById("newPassword").value.trim();
+      if(!username||!password){ alert("Enter username and password!"); return;}
+      if(users.some(u=>u.username===username)){ alert("Username exists!"); return;}
+      users.push({username,password}); 
+      saveUsers(); 
+      currentUser=username; 
+      saveCurrentUser(); 
+      showDashboard(); 
+      closeRegister();
+      alert(`Account created for ${username}! You are now logged in.`); 
+    }
+
+    function logout(){ 
+      currentUser=null; 
+      localStorage.removeItem('currentUser'); 
+      document.getElementById("dashboard").style.display="none"; 
+      updateHeaderState(false);
+      showLogin(); 
+      location.reload(); // Reload to reset state fully
+    }
+
+    function showDashboard(){
+      document.getElementById("dashboard").style.display="block";
+      document.getElementById("currentUserDisplay").textContent=currentUser;
+      updateHeaderState(true);
+
+      // Load today's meals
+      const today=new Date().toISOString().split('T')[0];
+      meals=allMeals[currentUser] && allMeals[currentUser][today] ? allMeals[currentUser][today] : [];
+
+      // Load BMI
+      if(bmiData[currentUser]){ 
+        document.getElementById('weight').value=bmiData[currentUser].weight; 
+        document.getElementById('height').value=bmiData[currentUser].height; 
+        calculateBMI(false); // Recalculate BMI display on load
+      }
+      else{ 
+        document.getElementById('weight').value=''; 
+        document.getElementById('height').value=''; 
+        document.getElementById('bmiResult').textContent = '';
+      }
+
+      updateDashboard();
+    }
+
+    document.addEventListener("DOMContentLoaded",()=>{ 
+      if(currentUser){ 
+        showDashboard(); 
+      } else{ 
+        updateHeaderState(false);
+        // showLogin(); // Do not automatically show login, let user click the button
+      } 
+      updateThemeIcon(); // Initialize theme icon on load
+    });
+
+    // --- Core Functionality ---
+
+    function calculateBMI(save=true){
+      const weight=parseFloat(document.getElementById('weight').value);
+      const heightCm=parseFloat(document.getElementById('height').value);
+      const bmiResultEl = document.getElementById('bmiResult');
+
+      if(!weight||!heightCm){ 
+        bmiResultEl.textContent="Enter valid values."; 
+        return;
+      }
+      
+      const heightM = heightCm / 100;
+      const bmi=(weight/(heightM**2)).toFixed(1);
+      
+      let category;
+      if (bmi < 18.5) category = 'Underweight';
+      else if (bmi < 25) category = 'Normal weight';
+      else if (bmi < 30) category = 'Overweight';
+      else category = 'Obese';
+      
+      bmiResultEl.textContent=`BMI: ${bmi} (${category})`;
+
+      if(save){ 
+        bmiData[currentUser]={weight,height:heightCm}; 
+        localStorage.setItem('bmiData', JSON.stringify(bmiData));
+      }
+    }
+
+    function saveMeal(){
+      const name=document.getElementById("mealName").value.trim();
+      const calories=parseInt(document.getElementById("mealCalories").value);
+      if(!name||isNaN(calories)||calories<=0){ alert("Enter a valid meal name and calorie count!"); return; }
+      
+      const date=new Date().toISOString().split('T')[0];
+      if(!allMeals[currentUser]) allMeals[currentUser]={};
+      if(!allMeals[currentUser][date]) allMeals[currentUser][date]=[];
+      
+      allMeals[currentUser][date].push({name,calories, timestamp: new Date().toLocaleTimeString()});
+      meals=allMeals[currentUser][date];
+      
+      localStorage.setItem('allMeals', JSON.stringify(allMeals));
+      updateDashboard(); 
+      closeMealModal();
+    }
+
+    function deleteMeal(index){
+      const date=new Date().toISOString().split('T')[0];
+      meals.splice(index,1); 
+      allMeals[currentUser][date]=meals;
+      
+      localStorage.setItem('allMeals', JSON.stringify(allMeals));
+      updateDashboard();
+    }
+
+    function updateDashboard(){
+      const mealList=document.getElementById('mealList');
+      const mealTable=document.getElementById('mealTableBody');
+      const currentIntakeEl=document.getElementById('currentIntake');
+      const goalStatusEl=document.getElementById('goalStatus');
+      const date=new Date().toISOString().split('T')[0];
+      
+      meals=allMeals[currentUser]&&allMeals[currentUser][date]?allMeals[currentUser][date]:[];
+
+      mealList.innerHTML=''; 
+      mealTable.innerHTML=''; 
+      let totalCalories=0;
+      
+      // Update Today's Meal List and Table
+      if(allMeals[currentUser]){
+        // Flatten all meals for the history table (optional: could limit history display)
+        Object.keys(allMeals[currentUser]).sort().reverse().forEach(logDate => {
+            allMeals[currentUser][logDate].forEach((meal, index) => {
+                // Only count meals for today for the goal status
+                if (logDate === date) {
+                    totalCalories += meal.calories;
+                    const li=document.createElement('li'); 
+                    li.textContent=`${meal.name}: ${meal.calories} kcal`; 
+                    mealList.appendChild(li);
+                }
+
+                // Add to history table
+                const tr=document.createElement('tr'); 
+                tr.className='border-b border-gray-200 dark:border-gray-600';
+                tr.innerHTML=`
+                  <td class="py-3 px-4">${logDate === date ? 'Today' : logDate}</td>
+                  <td class="py-3 px-4 text-left">${meal.name}</td>
+                  <td class="py-3 px-4">${meal.calories}</td>
+                  <td class="py-3 px-4">
+                    ${logDate === date ? `<button class="px-3 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition text-lg" onclick="deleteMeal(${index})">Delete</button>` : `<span class="text-sm text-gray-500 dark:text-gray-400">Archived</span>`}
+                  </td>
+                `;
+                mealTable.appendChild(tr);
+            });
+        });
+      }
+
+      // Update Calorie Status
+      currentIntakeEl.textContent=totalCalories;
+      goalStatusEl.innerHTML='';
+      const badge=document.createElement('span'); 
+      badge.className='px-3 py-2 rounded-full text-white font-bold text-xl shadow-md';
+      
+      if(totalCalories<=dailyGoal){ 
+        badge.classList.add('bg-success'); 
+        badge.textContent='On Track'; 
+      }
+      else{ 
+        badge.classList.add('bg-warning'); 
+        badge.textContent=`Exceeded by ${totalCalories - dailyGoal} kcal`; 
+      }
+      goalStatusEl.appendChild(badge);
+    }
+
+    function closeMealModal(){ document.getElementById("mealModal").style.display="none"; document.getElementById("mealName").value=""; document.getElementById("mealCalories").value=""; }
+    function addMeal(){ document.getElementById("mealModal").style.display="block"; }
+
+    document.getElementById('addMealBtn').addEventListener('click', addMeal);
+    document.getElementById('cancelLoggingBtn').addEventListener('click',()=>{ 
+      if (confirm("Are you sure you want to clear TODAY's meal log?")) {
+        const date=new Date().toISOString().split('T')[0]; 
+        meals=[]; 
+        allMeals[currentUser][date]=[]; 
+        localStorage.setItem('allMeals', JSON.stringify(allMeals)); 
+        updateDashboard(); 
+        alert('Today\'s log cleared!');
+      }
+    });
+    document.getElementById('saveChangesBtn').addEventListener('click',()=>alert('All changes are saved automatically.'));
+  </script>
+
+</body>
+</html>
